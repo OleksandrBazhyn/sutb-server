@@ -18,8 +18,6 @@ app.use(express.json());
 
 let db = new Database("RemoteDB");
 
-// ===================== Helper: convert value for field =====================
-
 function convertValueForField(raw: unknown, field: Field): unknown {
   if (raw === "" || raw === undefined || raw === null) return null;
 
@@ -43,14 +41,10 @@ function convertValueForField(raw: unknown, field: Field): unknown {
   }
 }
 
-// ===================== Таблиці =====================
-
-// Список таблиць
 app.get("/tables", (req, res) => {
   res.json(db.listTables());
 });
 
-// Схема таблиці
 app.get("/tables/:name/schema", (req, res) => {
   try {
     const table = db.getTable(req.params.name);
@@ -58,7 +52,7 @@ app.get("/tables/:name/schema", (req, res) => {
     res.json(
       table.fields.map(f => ({
         name: f.name,
-        type: f.type,        // ВАЖЛИВО: повертаємо string value ENUM
+        type: f.type,
         isRequired: f.isRequired,
         maxLength: f.maxLength,
         enumValues: f.enumValues,
@@ -70,7 +64,6 @@ app.get("/tables/:name/schema", (req, res) => {
   }
 });
 
-// Створити таблицю
 app.post("/tables", (req, res) => {
   try {
     const { name, fields } = req.body as {
@@ -128,9 +121,6 @@ app.post("/tables", (req, res) => {
   }
 });
 
-// ===================== Записи =====================
-
-// Отримати записи
 app.get("/tables/:name/records", (req, res) => {
   try {
     const table = db.getTable(req.params.name);
@@ -147,7 +137,6 @@ app.get("/tables/:name/records", (req, res) => {
   }
 });
 
-// Додати запис
 app.post("/tables/:name/records", (req, res) => {
   try {
     const table = db.getTable(req.params.name);
@@ -171,8 +160,6 @@ app.post("/tables/:name/records", (req, res) => {
   }
 });
 
-// ===================== Сортування =====================
-
 app.post("/tables/:name/sort", (req, res) => {
   try {
     const { fieldName, asc } = req.body as { fieldName: string; asc: boolean };
@@ -186,8 +173,6 @@ app.post("/tables/:name/sort", (req, res) => {
     res.status(400).json({ success: false, error: String(err) });
   }
 });
-
-// ===================== Фільтрація (індивідуальна операція) =====================
 
 app.post("/tables/:name/filter", (req, res) => {
   try {
@@ -216,8 +201,6 @@ app.post("/tables/:name/filter", (req, res) => {
     res.status(400).json({ success: false, error: String(err) });
   }
 });
-
-// ===================== Збереження / Завантаження БД =====================
 
 app.post("/database/save", (req, res) => {
   try {
@@ -286,8 +269,6 @@ app.post("/database/load", (req, res) => {
     res.status(500).json({ success: false, error: String(err) });
   }
 });
-
-// ===================== Start =====================
 
 const PORT = 3000;
 app.listen(PORT, () => {

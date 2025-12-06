@@ -4,20 +4,18 @@ import { Cell } from "./cell";
 import { RecordData } from "./types";
 import { Logger } from "./logger";
 
-// type-only імпорти для фільтрів (індивідуальна операція)
 import type { SimpleFilterExpression } from "./filters/SimpleFilterExpression";
 import type { CompositeFilterExpression } from "./filters/CompositeFilterExpression";
 
 export class Table {
   public records: Record[] = [];
-  public nextId = 1; // автоінкремент ідентифікаторів
+  public nextId = 1;
 
   constructor(
     public name: string,
     public fields: Field[],
   ) {}
 
-  // Валідація запису згідно з типами полів
   private validateRecord(data: RecordData): string[] {
     const errors: string[] = [];
 
@@ -30,7 +28,6 @@ export class Table {
         continue;
       }
 
-      // Якщо значення немає і поле не обов'язкове – ок
       if (raw === null || raw === undefined || raw === "") {
         continue;
       }

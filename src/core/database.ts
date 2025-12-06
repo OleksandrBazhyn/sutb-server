@@ -31,7 +31,6 @@ export class Database {
     return [...this.tables.keys()];
   }
 
-  // Використовується сервером для збереження в remote-db.json
   serialize(): {
     name: string;
     tables: {
