@@ -1,75 +1,65 @@
 import fs from "fs";
 import { Database } from "../database";
 import { Field } from "../field";
-import { FieldType } from "../fieldType";
-import { Record } from "../record";
+import { fieldTypeFromString } from "../fieldType";
 import { Cell } from "../cell";
+import { Record as SutbRecord } from "../record";
 
 export class DatabaseStorage {
-    static save(database: Database, filePath: string): void {
-        const data = {
-            name: database.name,
-            tables: [...database.tables.entries()].map(([name, table]) => ({
-                name,
-                nextId: table.nextId,
-                fields: table.fields.map(f => ({
-                    name: f.name,
-                    type: f.type,
-                    isRequired: f.isRequired,
-                    maxLength: f.maxLength,
-                    enumValues: f.enumValues
-                })),
-                records: table.records.map(r => ({
-                    id: r.id,
-                    cells: [...r.cells.entries()].map(([fieldName, cell]) => ({
-                        field: fieldName,
-                        value: cell.value
-                    }))
-                }))
-            }))
-        };
+  /** Зберігаємо БД у файлі в тому ж форматі, що й Database.serialize() */
+  static saveToFile(db: Database, filePath: string) {
+    const data = db.serialize();
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
+  }
 
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
+  /** Завантажуємо БД з файлу у форматі serialize() */
+  static loadFromFile(filePath: string): Database {
+    if (!fs.existsSync(filePath)) {
+      throw new Error("Файл БД не існує: " + filePath);
     }
 
-    static load(filePath: string): Database {
-        const raw = fs.readFileSync(filePath, "utf8");
-        const data = JSON.parse(raw);
+    const raw = fs.readFileSync(filePath, "utf-8");
+    const json = JSON.parse(raw);
 
-        const db = new Database(data.name);
+    if (!json.tables || !Array.isArray(json.tables)) {
+      throw new Error("Некоректний формат БД (немає tables)");
+    }
 
-        for (const tableData of data.tables as any[]) {
+    const db = new Database(json.name ?? "ImportedDB");
 
-            const fields = tableData.fields.map((f: any) =>
-                new Field(
-                    f.name,
-                    f.type as FieldType,
-                    f.isRequired,
-                    f.maxLength,
-                    f.enumValues
-                )
-            );
+    for (const t of json.tables) {
+      const fields = (t.fields || []).map(
+        (f: any) =>
+          new Field(
+            f.name,
+            fieldTypeFromString(f.type),
+            f.isRequired,
+            f.maxLength,
+            f.enumValues
+          )
+      );
 
-            const table = db.createTable(tableData.name, fields);
+      const table = db.createTable(t.name, fields);
+      table.nextId = typeof t.nextId === "number" ? t.nextId : 1;
 
-            table.nextId = tableData.nextRecordId ?? 1;
+      for (const rec of t.records || []) {
+        const cells = new Map<string, Cell>();
 
-            for (const rec of tableData.records) {
-                const cellsMap = new Map<string, Cell>();
-
-                for (const c of rec.cells) {
-                    const field = table.fields.find(f => f.name === c.field);
-                    if (!field) {
-                        throw new Error(`Field ${c.field} not found in table ${table.name}`);
-                    }
-                    cellsMap.set(c.field, new Cell(field, c.value));
-                }
-
-                const record = new Record(rec.id, cellsMap);
-                table.records.push(record);
-            }
+        if (rec.data && typeof rec.data === "object") {
+          for (const [fname, value] of Object.entries(rec.data)) {
+            const field = table.fields.find(f => f.name === fname);
+            if (!field) continue;
+            cells.set(fname, new Cell(field, value));
+          }
         }
 
-        return db;
+        table.records.push(new SutbRecord(rec.id, cells));
+        if (typeof rec.id === "number" && rec.id >= table.nextId) {
+          table.nextId = rec.id + 1;
+        }
+      }
     }
+
+    return db;
+  }
 }

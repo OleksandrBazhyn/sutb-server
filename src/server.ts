@@ -216,6 +216,61 @@ app.post("/database/save", (req, res) => {
   }
 });
 
+app.get("/database/export", (req, res) => {
+  res.setHeader("Content-Disposition", "attachment; filename=database.json");
+  res.json(db.serialize());
+});
+
+app.post("/database/load-file", (req, res) => {
+  try {
+    const json = req.body;
+
+    if (!json || typeof json !== "object") {
+      return res.status(400).json({ error: "Некоректний JSON" });
+    }
+
+    const restored = new Database(json.name ?? "ImportedDB");
+
+    for (const t of json.tables) {
+      const fields = t.fields.map(
+        (f: any) =>
+          new Field(
+            f.name,
+            fieldTypeFromString(f.type),
+            f.isRequired,
+            f.maxLength,
+            f.enumValues
+          )
+      );
+
+      const table = restored.createTable(t.name, fields);
+
+      for (const rec of t.records) {
+        const cells = new Map<string, Cell>();
+
+        for (const [fname, value] of Object.entries(rec.data)) {
+          const field = table.fields.find(f => f.name === fname);
+          if (!field) throw new Error(`Field ${fname} not found`);
+
+          cells.set(fname, new Cell(field, value));
+        }
+
+        table.records.push(new Record(rec.id, cells));
+      }
+
+      table.nextId = t.nextId ?? table.records.length + 1;
+    }
+
+    db = restored;
+    Logger.info("БД імпортовано з JSON-файлу");
+
+    res.json({ success: true, tables: db.listTables() });
+  } catch (err) {
+    Logger.error(`Помилка import load-file: ${String(err)}`);
+    res.status(500).json({ success: false, error: String(err) });
+  }
+});
+
 app.post("/database/load", (req, res) => {
   try {
     const filePath = path.join(process.cwd(), "remote-db.json");

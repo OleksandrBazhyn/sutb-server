@@ -1,0 +1,30 @@
+{
+  "name": "RemoteDB",
+  "tables": [
+    {
+      "name": "Test",
+      "nextId": 3,
+      "fields": [
+        {
+          "name": "number",
+          "type": "integer",
+          "isRequired": false
+        }
+      ],
+      "records": [
+        {
+          "id": 1,
+          "data": {
+            "number": 1
+          }
+        },
+        {
+          "id": 2,
+          "data": {
+            "number": 12
+          }
+        }
+      ]
+    }
+  ]
+}
